@@ -1,0 +1,5 @@
+[[proxies]]
+name = "web-tunnel"
+type = "http"
+localPort = 8080 
+subDomain = "test"

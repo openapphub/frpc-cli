@@ -1,0 +1,19 @@
+# 基础连接配置
+serverAddr = "xx.x.xxx.xxx"
+serverPort = 7000
+auth.method = "token"
+auth.token = "TOKEN"
+
+# 客户端标识（每个客户端必须唯一）
+user = "new-client"
+metadatas = { location = "Guangzhou", env = "production" }
+
+# 日志配置
+log.to = "/frp/logs/frpc.log"
+log.level = "info"
+log.maxDays = 180
+
+# 包含其他配置文件
+includes = [
+    "./confd/*.toml"     # 包含目录下所有 .toml 文件：如 HTTP、HTTPS 等代理
+]

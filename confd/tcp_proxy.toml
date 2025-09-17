@@ -1,0 +1,6 @@
+[[proxies]]
+name = "tcp-tunnel"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 5500 
+remotePort = 7006
