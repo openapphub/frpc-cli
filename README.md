@@ -8,6 +8,8 @@ frp-tunnel-cli 是一个基于 bash 的 frp 隧道管理工具，旨在简化 fr
 
 主要针对 TCP、HTTP 转发场景，特别适合开发者和系统管理员使用。
 
+> 你可以修改成任何名称去执行脚本，个人喜欢 tun
+
 ## 🚀 功能特性
 
 - ✅ **动态创建隧道** - 支持 TCP 和 HTTP 代理类型
@@ -41,22 +43,22 @@ sudo yum install frp
 sudo dnf install frp
 ```
 
-### 安装 frp-tunnel-cli
+### 安装 frp-tun
 
 1. 克隆项目：
 ```bash
-git clone https://github.com/your-username/frp-tunnel-cli.git
-cd frp-tunnel-cli
+git clone git@github.com:openapphub/frpc-cli.git
+cd frpc-cli
 ```
 
 2. 安装脚本：
 ```bash
 # 复制脚本到系统目录
-sudo cp tun /usr/local/bin/frp-tunnel-cli
-sudo chmod +x /usr/local/bin/frp-tunnel-cli
+sudo cp tun /usr/local/bin/tun
+sudo chmod +x /usr/local/bin/tun
 
 # 或者创建符号链接到你的 PATH 目录
-ln -s $(pwd)/tun ~/bin/frp-tunnel-cli
+ln -s $(pwd)/tun ~/bin/tun
 ```
 
 3. 确保脚本在 PATH 中：
@@ -69,7 +71,7 @@ source ~/.zshrc
 
 ### 基本语法
 ```bash
-frp-tunnel-cli <local_port> [name] [type]
+tun <local_port> [name] [type]
 ```
 
 ### 参数说明
@@ -82,29 +84,29 @@ frp-tunnel-cli <local_port> [name] [type]
 #### 创建 TCP 隧道
 ```bash
 # 创建名为 8080 的 TCP 隧道
-frp-tunnel-cli 8080
+tun 8080
 
 # 创建名为 my-app 的 TCP 隧道，本地端口 3000
-frp-tunnel-cli 3000 my-app
+tun 3000 my-app
 
 # 创建名为 api-server 的 TCP 隧道，本地端口 5000
-frp-tunnel-cli 5000 api-server tcp
+tun 5000 api-server tcp
 ```
 
 #### 创建 HTTP 隧道
 ```bash
 # 创建名为 web-server 的 HTTP 隧道
-frp-tunnel-cli 8080 web-server http
+tun 8080 web-server http
 
 # 创建名为 blog 的 HTTP 隧道，本地端口 4000
-frp-tunnel-cli 4000 blog http
+tun 4000 blog http
 ```
 
 ### 管理命令
 
 #### 列出所有隧道
 ```bash
-frp-tunnel-cli list
+tun list
 ```
 输出示例：
 ```
@@ -124,22 +126,22 @@ frp-tunnel-cli list
 
 #### 停止指定隧道
 ```bash
-frp-tunnel-cli stop <name>
+tun stop <name>
 ```
 示例：
 ```bash
-frp-tunnel-cli stop my-app
-frp-tunnel-cli stop 8080
+tun stop my-app
+tun stop 8080
 ```
 
 #### 重启 frpc 服务
 ```bash
-frp-tunnel-cli restart
+tun restart
 ```
 
 #### 查看服务状态
 ```bash
-frp-tunnel-cli status
+tun status
 ```
 输出示例：
 ```
@@ -153,18 +155,18 @@ frp-tunnel-cli status
 
 #### 显示帮助信息
 ```bash
-frp-tunnel-cli help
+tun help
 # 或
-frp-tunnel-cli -h
+tun -h
 # 或
-frp-tunnel-cli --help
+tun --help
 ```
 
 ## 🔧 配置说明
 
 ### 首次使用配置
 
-在使用 frp-tunnel-cli 之前，你需要先配置 frp 客户端：
+在使用 tun 之前，你需要先配置 frp 客户端：
 
 1. **创建配置目录**：
 ```bash
@@ -212,7 +214,7 @@ PORT_RANGE_END=7020
 │   ├── *.toml            # 各个隧道的配置文件
 │   ├── tcp_proxy.toml    # 示例 TCP 配置
 │   └── http_proxy.toml   # 示例 HTTP 配置
-└── frp-tunnel-cli        # 管理脚本
+└── tun        # 管理脚本
 ```
 
 ### 配置文件示例
@@ -234,40 +236,6 @@ name = "web-server"
 type = "http"
 localPort = 8080
 subDomain = "web-server"
-```
-
-## 🚀 快速开始
-
-1. **安装 frp**：
-```bash
-# macOS
-brew install frp
-
-# Ubuntu/Debian
-sudo apt install frp
-```
-
-2. **克隆并安装 frp-tunnel-cli**：
-```bash
-git clone https://github.com/your-username/frp-tunnel-cli.git
-cd frp-tunnel-cli
-sudo cp tun /usr/local/bin/frp-tunnel-cli
-sudo chmod +x /usr/local/bin/frp-tunnel-cli
-```
-
-3. **配置 frp 客户端**：
-```bash
-mkdir -p ~/.frp/confd
-# 编辑 ~/.frp/frpc.toml 文件，填入你的服务器信息
-```
-
-4. **开始使用**：
-```bash
-# 创建 TCP 隧道
-frp-tunnel-cli 8080
-
-# 创建 HTTP 隧道
-frp-tunnel-cli 3000 my-app http
 ```
 
 ## 🎨 输出说明
@@ -360,7 +328,7 @@ tail -f /frp/logs/frpc.log
 
 如果你发现了 bug 或有功能请求，请：
 
-1. 检查 [Issues](https://github.com/your-username/frp-tunnel-cli/issues) 是否已经存在
+1. 检查 [Issues](https://github.com/openapphub/frpc-cli/issues) 是否已经存在
 2. 如果没有，请创建新的 issue
 3. 提供详细的错误信息和复现步骤
 
