@@ -7,7 +7,7 @@
 
 set -e
 
-# 配置变量
+# 配置就变量
 CONFD_DIR="/opt/homebrew/etc/frp/confd"
 FRPC_CONFIG="/opt/homebrew/etc/frp/frpc.toml"
 FRPC_SERVICE="frpc"
@@ -67,7 +67,7 @@ show_help() {
 check_port_used() {
     local port=$1
     local config_files=("$CONFD_DIR"/*.toml)
-    
+
     for file in "${config_files[@]}"; do
         if [[ -f "$file" ]]; then
             if grep -q "remotePort = $port" "$file"; then
@@ -90,11 +90,39 @@ get_next_available_port() {
     exit 1
 }
 
+# 从配置文件读取端口信息并验证
+get_remote_port_from_config() {
+    local config_file="$1"
+    local name="$2"
+
+    if [[ ! -f "$config_file" ]]; then
+        print_error "配置文件不存在: $config_file"
+        return 1
+    fi
+
+    # 从配置文件中提取端口信息
+    local remote_port=$(grep 'remotePort = ' "$config_file" | head -1 | sed 's/.*remotePort = \(.*\).*/\1/')
+
+    if [[ -z "$remote_port" ]]; then
+        print_error "无法从配置文件中读取远程端口信息: $config_file"
+        return 1
+    fi
+
+    # 验证端口是否在有效范围内
+    if [[ $remote_port -lt $PORT_RANGE_START ]] || [[ $remote_port -gt $PORT_RANGE_END ]]; then
+        print_error "端口 $remote_port 不在有效范围内 ($PORT_RANGE_START-$PORT_RANGE_END)"
+        return 1
+    fi
+
+    echo "$remote_port"
+    return 0
+}
+
 # 检查隧道名称是否已存在
 check_name_exists() {
     local name=$1
     local config_files=("$CONFD_DIR"/*.toml)
-    
+
     for file in "${config_files[@]}"; do
         if [[ -f "$file" ]]; then
             if grep -q "name = \"$name\"" "$file"; then
@@ -112,13 +140,13 @@ create_tunnel() {
     local type=${3:-tcp}
     local remote_port=$(get_next_available_port)
     local config_file="$CONFD_DIR/${name}.toml"
-    
+
     # 检查名称是否已存在
     if check_name_exists "$name"; then
         print_error "隧道名称 '$name' 已存在，请使用其他名称"
         exit 1
     fi
-    
+
     # 创建配置文件
     cat > "$config_file" << EOF
 [[proxies]]
@@ -134,7 +162,7 @@ EOF
     elif [[ "$type" == "http" ]]; then
         echo "subDomain = \"$name\"" >> "$config_file"
     fi
-    
+
     print_success "隧道配置已创建: $config_file"
     echo "  名称: $name"
     echo "  类型: $type"
@@ -142,42 +170,47 @@ EOF
     if [[ "$type" == "tcp" ]]; then
         echo "  远程端口: $remote_port"
     fi
+
+    # 设置全局变量供后续使用
+    CREATED_REMOTE_PORT="$remote_port"
 }
 
 # 重启 frpc 服务
 restart_frpc() {
     print_info "正在重启 frpc 服务..."
-    
+
     # 首先停止现有的 frpc 进程
     pkill -f "frpc.*$FRPC_CONFIG" 2>/dev/null || true
     sleep 1
-    
+
     # 检查 frpc 命令是否存在
     if ! command -v frpc >/dev/null 2>&1; then
         print_error "未找到 frpc 命令，请确保 frp 已正确安装"
         print_info "可以通过以下方式安装: brew install frp"
         return 1
     fi
-    
+
     # 检查配置文件是否存在
     if [[ ! -f "$FRPC_CONFIG" ]]; then
         print_error "配置文件不存在: $FRPC_CONFIG"
         return 1
     fi
-    
+
     # 启动 frpc 并指定配置文件
     print_info "启动 frpc 服务: frpc -c $FRPC_CONFIG"
-    
+
     # 在后台启动 frpc
     nohup frpc -c "$FRPC_CONFIG" > /dev/null 2>&1 &
     local frpc_pid=$!
-    
+
     # 等待服务启动
-    sleep 2
-    
-    # 检查进程是否正在运行
-    if ps -p $frpc_pid > /dev/null 2>&1; then
-        print_success "frpc 服务已启动 (PID: $frpc_pid)"
+    sleep 3
+
+    # 检查是否有frpc进程在运行（检查配置文件匹配的进程）
+    local running_pid=$(pgrep -f "frpc.*$FRPC_CONFIG" | head -1)
+
+    if [[ -n "$running_pid" ]]; then
+        print_success "frpc 服务已启动 (PID: $running_pid)"
         print_info "配置文件: $FRPC_CONFIG"
     else
         print_error "frpc 服务启动失败"
@@ -189,10 +222,10 @@ restart_frpc() {
 list_tunnels() {
     print_info "当前隧道列表:"
     echo ""
-    
+
     local config_files=("$CONFD_DIR"/*.toml)
     local found=false
-    
+
     for file in "${config_files[@]}"; do
         if [[ -f "$file" ]]; then
             local name=$(grep 'name = ' "$file" | head -1 | sed 's/.*name = "\(.*\)".*/\1/')
@@ -200,13 +233,13 @@ list_tunnels() {
             local local_port=$(grep 'localPort = ' "$file" | head -1 | sed 's/.*localPort = \(.*\).*/\1/')
             local remote_port=$(grep 'remotePort = ' "$file" | head -1 | sed 's/.*remotePort = \(.*\).*/\1/')
             local subdomain=$(grep 'subDomain = ' "$file" | head -1 | sed 's/.*subDomain = "\(.*\)".*/\1/')
-            
+
             if [[ -n "$name" ]]; then
                 found=true
                 echo -e "  ${GREEN}名称:${NC} $name"
                 echo -e "  ${BLUE}类型:${NC} $type"
                 echo -e "  ${YELLOW}本地端口:${NC} $local_port"
-                
+
                 if [[ -n "$remote_port" ]]; then
                     echo -e "  ${YELLOW}远程端口:${NC} $remote_port"
                     echo -e "  ${GREEN}访问地址:${NC} $REMOTE_HOST:$remote_port"
@@ -217,7 +250,7 @@ list_tunnels() {
             fi
         fi
     done
-    
+
     if [[ "$found" == false ]]; then
         print_warning "未找到任何隧道配置"
     fi
@@ -227,15 +260,15 @@ list_tunnels() {
 stop_tunnel() {
     local name=$1
     local config_file="$CONFD_DIR/${name}.toml"
-    
+
     if [[ ! -f "$config_file" ]]; then
         print_error "隧道 '$name' 不存在"
         exit 1
     fi
-    
+
     rm "$config_file"
     print_success "隧道 '$name' 已停止"
-    
+
     # 重启服务使配置生效
     restart_frpc
 }
@@ -243,10 +276,10 @@ stop_tunnel() {
 # 查看服务状态
 check_status() {
     print_info "frpc 服务状态:"
-    
+
     # 检查 frpc 进程是否在运行
     local frpc_process=$(ps aux | grep -v grep | grep "frpc.*$FRPC_CONFIG")
-    
+
     if [[ -n "$frpc_process" ]]; then
         print_success "frpc 服务正在运行"
         echo "进程信息:"
@@ -268,13 +301,13 @@ main() {
         show_help
         exit 0
     fi
-    
+
     # 检查 confd 目录是否存在
     if [[ ! -d "$CONFD_DIR" ]]; then
         print_error "配置目录 $CONFD_DIR 不存在"
         exit 1
     fi
-    
+
     case "$1" in
         "list")
             list_tunnels
@@ -298,34 +331,44 @@ main() {
         *)
             # 创建隧道
             local local_port=$1
-            local name=$2
-            local type=$3
-            
+            local name=${2:-$local_port}  # 如果没有提供名称，使用端口号作为名称
+            local type=${3:-tcp}          # 如果没有提供类型，默认为tcp
+
             # 验证端口号
             if ! [[ "$local_port" =~ ^[0-9]+$ ]] || [[ "$local_port" -lt 1 ]] || [[ "$local_port" -gt 65535 ]]; then
                 print_error "无效的端口号: $local_port"
                 exit 1
             fi
-            
+
             # 验证代理类型
             if [[ -n "$type" ]] && [[ "$type" != "tcp" ]] && [[ "$type" != "http" ]]; then
                 print_error "不支持的代理类型: $type (支持: tcp, http)"
                 exit 1
             fi
-            
+
+            # 创建隧道
             create_tunnel "$local_port" "$name" "$type"
             restart_frpc
-            
+
             # 显示连接信息
             echo ""
             print_success "隧道创建完成！"
             echo ""
             if [[ "${type:-tcp}" == "tcp" ]]; then
-                local remote_port=$(get_next_available_port)
-                echo -e "${GREEN}连接信息:${NC}"
-                echo -e "  本地地址: ${YELLOW}127.0.0.1:$local_port${NC}"
-                echo -e "  远程地址: ${YELLOW}$REMOTE_HOST:$remote_port${NC}"
-                echo -e "  访问命令: ${BLUE}curl $REMOTE_HOST:$remote_port${NC}"
+                # 验证端口信息一致性
+                local config_file="$CONFD_DIR/${name}.toml"
+                local verified_port=$(get_remote_port_from_config "$config_file" "$name")
+                local verify_result=$?
+                
+                if [[ $verify_result -eq 0 ]] && [[ "$verified_port" == "$CREATED_REMOTE_PORT" ]]; then
+                    echo -e "${GREEN}连接信息:${NC}"
+                    echo -e "  本地地址: ${YELLOW}127.0.0.1:$local_port${NC}"
+                    echo -e "  远程地址: ${YELLOW}$REMOTE_HOST:$CREATED_REMOTE_PORT${NC}"
+                    echo -e "  访问命令: ${BLUE}curl $REMOTE_HOST:$CREATED_REMOTE_PORT${NC}"
+                else
+                    print_error "端口验证失败，请检查配置文件"
+                    exit 1
+                fi
             else
                 echo -e "${GREEN}连接信息:${NC}"
                 echo -e "  本地地址: ${YELLOW}127.0.0.1:$local_port${NC}"
